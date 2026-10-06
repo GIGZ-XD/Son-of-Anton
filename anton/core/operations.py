@@ -2,6 +2,41 @@ import numpy as np
 
 
 def add(a, b):
+    from anton.autograd.graph import Node
+    from anton.autograd.variable import Variable
+
+    if isinstance(a, Variable) or isinstance(b, Variable):
+        a_variable = a if isinstance(a, Variable) else Variable(a)
+        b_variable = b if isinstance(b, Variable) else Variable(b)
+
+        result_data = np.add(
+            a_variable.data,
+            b_variable.data
+        )
+
+        requires_grad = (
+            a_variable.requires_grad
+            or b_variable.requires_grad
+        )
+
+        result = Variable(
+            result_data,
+            requires_grad=requires_grad
+        )
+
+        node = Node(
+            value=result,
+            parents=[
+                a_variable.node,
+                b_variable.node
+            ],
+            operation="add"
+        )
+
+        result.node = node
+
+        return result
+
     return np.add(a, b)
 
 

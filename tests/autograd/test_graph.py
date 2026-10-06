@@ -1,6 +1,7 @@
 from anton.autograd.graph import Node
 
-
+from anton.autograd.variable import Variable
+from anton.autograd.graph import Node, create_leaf_node
 def test_node_stores_value():
     node = Node(5)
 
@@ -49,3 +50,11 @@ def test_node_with_parents_and_operation():
     assert z.value == 5
     assert z.parents == [x, y]
     assert z.operation == "add"
+def test_create_leaf_node():
+    variable = Variable([1, 2, 3])
+
+    node = create_leaf_node(variable)
+
+    assert node.value is variable
+    assert node.parents == []
+    assert node.operation is None

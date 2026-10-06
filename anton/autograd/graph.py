@@ -12,3 +12,11 @@ class Node:
             f"operation={self.operation!r}"
             f")"
         )
+
+
+def create_leaf_node(variable):
+    return Node(
+        value=variable,
+        parents=[],
+        operation=None
+    )
