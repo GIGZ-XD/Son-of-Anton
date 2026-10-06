@@ -1,3 +1,6 @@
+import numpy as np
+
+
 def topological_sort(node):
     visited = set()
     order = []
@@ -16,3 +19,22 @@ def topological_sort(node):
     visit(node)
 
     return order[::-1]
+
+
+def backward(variable):
+    if not variable.requires_grad:
+        return
+
+    variable.grad = np.ones_like(variable.data)
+
+    nodes = topological_sort(variable.node)
+
+    for node in nodes:
+        if node.operation != "add":
+            continue
+
+        output = node.value
+        output_grad = output.grad
+
+        for parent in node.parents:
+            parent.value.grad = output_grad

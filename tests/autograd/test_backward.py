@@ -1,7 +1,12 @@
 from anton.autograd.graph import Node
 from anton.autograd.backward import topological_sort
 
+import numpy as np
 
+from anton.autograd.variable import Variable
+from anton.autograd.graph import Node
+from anton.autograd.backward import topological_sort, backward
+from anton.core.operations import add
 def test_single_node():
     x = Node(5)
 
@@ -68,3 +73,35 @@ def test_shared_parent():
     assert result[0] is z
     assert len(result) == 3
     assert set(result) == {x, y, z}
+
+def test_backward_add():
+    x = Variable([1.0, 2.0], requires_grad=True)
+    y = Variable([3.0, 4.0], requires_grad=True)
+
+    z = add(x, y)
+
+    backward(z)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([1.0, 1.0])
+    )
+
+    np.testing.assert_array_equal(
+        y.grad,
+        np.array([1.0, 1.0])
+    )
+
+
+def test_backward_add_output_gradient():
+    x = Variable([1.0, 2.0], requires_grad=True)
+    y = Variable([3.0, 4.0], requires_grad=True)
+
+    z = add(x, y)
+
+    backward(z)
+
+    np.testing.assert_array_equal(
+        z.grad,
+        np.array([1.0, 1.0])
+    )
