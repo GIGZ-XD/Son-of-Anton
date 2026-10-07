@@ -37,4 +37,7 @@ def backward(variable):
         output_grad = output.grad
 
         for parent in node.parents:
-            parent.value.grad = output_grad
+            if parent.value.grad is None:
+                parent.value.grad = output_grad.copy()
+            else:
+                parent.value.grad += output_grad

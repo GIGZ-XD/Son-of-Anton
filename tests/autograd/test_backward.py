@@ -104,4 +104,22 @@ def test_backward_add_output_gradient():
     np.testing.assert_array_equal(
         z.grad,
         np.array([1.0, 1.0])
+    )   
+def test_backward_accumulates_gradients():
+    x = Variable([2.0, 3.0], requires_grad=True)
+    y = Variable([4.0, 5.0], requires_grad=True)
+
+    first = add(x, y)
+    result = add(first, x)
+
+    backward(result)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([2.0, 2.0])
+    )
+
+    np.testing.assert_array_equal(
+        y.grad,
+        np.array([1.0, 1.0])
     )
