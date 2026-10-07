@@ -30,14 +30,38 @@ def backward(variable):
     nodes = topological_sort(variable.node)
 
     for node in nodes:
-        if node.operation != "add":
-            continue
 
-        output = node.value
-        output_grad = output.grad
+        if node.operation == "add":
+            output = node.value
+            output_grad = output.grad
 
-        for parent in node.parents:
-            if parent.value.grad is None:
-                parent.value.grad = output_grad.copy()
-            else:
-                parent.value.grad += output_grad
+            for parent in node.parents:
+                if not parent.value.requires_grad:
+                    continue
+
+                if parent.value.grad is None:
+                    parent.value.grad = output_grad.copy()
+                else:
+                    parent.value.grad += output_grad
+
+        if node.operation == "multiply":
+            output = node.value
+            output_grad = output.grad
+
+            left = node.parents[0]
+            right = node.parents[1]
+
+            left_grad = output_grad * right.value.data
+            right_grad = output_grad * left.value.data
+
+            if left.value.requires_grad:
+                if left.value.grad is None:
+                    left.value.grad = left_grad.copy()
+                else:
+                    left.value.grad += left_grad
+
+            if right.value.requires_grad:
+                if right.value.grad is None:
+                    right.value.grad = right_grad.copy()
+                else:
+                    right.value.grad += right_grad

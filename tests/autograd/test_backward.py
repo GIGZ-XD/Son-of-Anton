@@ -1,5 +1,6 @@
 from anton.autograd.graph import Node
 from anton.autograd.backward import topological_sort
+from anton.core.operations import multiply
 
 import numpy as np
 
@@ -123,3 +124,36 @@ def test_backward_accumulates_gradients():
         y.grad,
         np.array([1.0, 1.0])
     )
+def test_backward_multiply():
+    x = Variable([2.0, 3.0], requires_grad=True)
+    y = Variable([4.0, 5.0], requires_grad=True)
+
+    z = multiply(x, y)
+
+    backward(z)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([4.0, 5.0])
+    )
+
+    np.testing.assert_array_equal(
+        y.grad,
+        np.array([2.0, 3.0])
+    )
+
+
+def test_backward_multiply_with_constant():
+    x = Variable([2.0, 3.0], requires_grad=True)
+    y = Variable([4.0, 5.0])
+
+    z = multiply(x, y)
+
+    backward(z)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([4.0, 5.0])
+    )
+
+    assert y.grad is None
