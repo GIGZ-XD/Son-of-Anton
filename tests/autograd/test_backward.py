@@ -9,6 +9,20 @@ from anton.autograd.variable import Variable
 from anton.autograd.graph import Node
 from anton.autograd.backward import topological_sort, backward
 from anton.core.operations import add
+
+from anton.core.operations import (
+    add,
+    multiply,
+    matmul,
+    sum,
+    mean,
+    exp,
+    log,
+    sqrt,
+    softmax,
+)
+
+
 def test_single_node():
     x = Node(5)
 
@@ -244,4 +258,115 @@ def test_backward_sum_keepdims():
             [1.0, 1.0],
             [1.0, 1.0]
         ])
+    )
+
+
+def test_backward_mean():
+    x = Variable(
+        [1.0, 2.0, 3.0],
+        requires_grad=True
+    )
+
+    y = mean(x)
+
+    backward(y)
+
+    np.testing.assert_allclose(
+        x.grad,
+        np.array([
+            1.0 / 3.0,
+            1.0 / 3.0,
+            1.0 / 3.0
+        ])
+    )
+
+
+def test_backward_mean_axis():
+    x = Variable(
+        [[1.0, 2.0],
+         [3.0, 4.0]],
+        requires_grad=True
+    )
+
+    y = mean(x, axis=0)
+
+    backward(y)
+
+    np.testing.assert_allclose(
+        x.grad,
+        np.array([
+            [0.5, 0.5],
+            [0.5, 0.5]
+        ])
+    )
+
+
+def test_backward_exp():
+    x = Variable(
+        [0.0, 1.0, 2.0],
+        requires_grad=True
+    )
+
+    y = exp(x)
+
+    backward(y)
+
+    np.testing.assert_allclose(
+        x.grad,
+        np.exp(x.data)
+    )
+
+
+def test_backward_log():
+    x = Variable(
+        [1.0, 2.0, 4.0],
+        requires_grad=True
+    )
+
+    y = log(x)
+
+    backward(y)
+
+    np.testing.assert_allclose(
+        x.grad,
+        1.0 / x.data
+    )
+
+
+def test_backward_sqrt():
+    x = Variable(
+        [1.0, 4.0, 9.0],
+        requires_grad=True
+    )
+
+    y = sqrt(x)
+
+    backward(y)
+
+    np.testing.assert_allclose(
+        x.grad,
+        np.array([
+            0.5,
+            0.25,
+            1.0 / 6.0
+        ])
+    )
+
+
+def test_backward_softmax():
+    x = Variable(
+        [1.0, 2.0, 3.0],
+        requires_grad=True
+    )
+
+    y = softmax(x)
+
+    backward(y)
+
+    # Sum of softmax outputs is constant (= 1),
+    # therefore its gradient with respect to x is zero.
+    np.testing.assert_allclose(
+        x.grad,
+        np.zeros(3),
+        atol=1e-7
     )

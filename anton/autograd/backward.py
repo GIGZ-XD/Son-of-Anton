@@ -51,8 +51,15 @@ def backward(variable):
             left = node.parents[0]
             right = node.parents[1]
 
-            left_grad = output_grad * right.value.data
-            right_grad = output_grad * left.value.data
+            left_grad = (
+                output_grad *
+                right.value.data
+            )
+
+            right_grad = (
+                output_grad *
+                left.value.data
+            )
 
             if left.value.requires_grad:
                 if left.value.grad is None:
@@ -106,7 +113,11 @@ def backward(variable):
             keepdims = getattr(node, "keepdims", False)
 
             if axis is None:
-                parent_grad = np.ones_like(input_data) * output_grad
+                parent_grad = (
+                    np.ones_like(input_data) *
+                    output_grad
+                )
+
             else:
                 if not keepdims:
                     expanded_grad = np.expand_dims(
@@ -116,7 +127,129 @@ def backward(variable):
                 else:
                     expanded_grad = output_grad
 
-                parent_grad = np.ones_like(input_data) * expanded_grad
+                parent_grad = (
+                    np.ones_like(input_data) *
+                    expanded_grad
+                )
+
+            if parent.value.requires_grad:
+                if parent.value.grad is None:
+                    parent.value.grad = parent_grad.copy()
+                else:
+                    parent.value.grad += parent_grad
+
+        if node.operation == "mean":
+            output = node.value
+            output_grad = output.grad
+
+            parent = node.parents[0]
+            input_data = parent.value.data
+
+            axis = getattr(node, "axis", None)
+            keepdims = getattr(node, "keepdims", False)
+
+            if axis is None:
+                count = input_data.size
+
+                parent_grad = (
+                    np.ones_like(input_data) *
+                    output_grad /
+                    count
+                )
+
+            else:
+                count = input_data.shape[axis]
+
+                if not keepdims:
+                    expanded_grad = np.expand_dims(
+                        output_grad,
+                        axis=axis
+                    )
+                else:
+                    expanded_grad = output_grad
+
+                parent_grad = (
+                    np.ones_like(input_data) *
+                    expanded_grad /
+                    count
+                )
+
+            if parent.value.requires_grad:
+                if parent.value.grad is None:
+                    parent.value.grad = parent_grad.copy()
+                else:
+                    parent.value.grad += parent_grad
+
+        if node.operation == "exp":
+            output = node.value
+            output_grad = output.grad
+
+            parent = node.parents[0]
+
+            parent_grad = (
+                output_grad *
+                output.data
+            )
+
+            if parent.value.requires_grad:
+                if parent.value.grad is None:
+                    parent.value.grad = parent_grad.copy()
+                else:
+                    parent.value.grad += parent_grad
+
+        if node.operation == "log":
+            output = node.value
+            output_grad = output.grad
+
+            parent = node.parents[0]
+
+            parent_grad = (
+                output_grad /
+                parent.value.data
+            )
+
+            if parent.value.requires_grad:
+                if parent.value.grad is None:
+                    parent.value.grad = parent_grad.copy()
+                else:
+                    parent.value.grad += parent_grad
+
+        if node.operation == "sqrt":
+            output = node.value
+            output_grad = output.grad
+
+            parent = node.parents[0]
+
+            parent_grad = (
+                output_grad /
+                (2.0 * output.data)
+            )
+
+            if parent.value.requires_grad:
+                if parent.value.grad is None:
+                    parent.value.grad = parent_grad.copy()
+                else:
+                    parent.value.grad += parent_grad
+
+        if node.operation == "softmax":
+            output = node.value
+            output_grad = output.grad
+
+            parent = node.parents[0]
+
+            axis = getattr(node, "axis", -1)
+
+            weighted_sum = np.sum(
+                output_grad *
+                output.data,
+                axis=axis,
+                keepdims=True
+            )
+
+            parent_grad = (
+                output.data *
+                (output_grad - weighted_sum)
+            )
 
             if parent.value.requires_grad:
                 if parent.value.grad is None:
