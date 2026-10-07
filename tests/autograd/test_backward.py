@@ -1,4 +1,5 @@
 from anton.autograd.graph import Node
+from anton.core.operations import add, multiply, matmul, sum
 from anton.autograd.backward import topological_sort
 from anton.core.operations import multiply
 from anton.core.operations import matmul
@@ -188,5 +189,59 @@ def test_backward_matmul():
         np.array([
             [4.0, 4.0],
             [6.0, 6.0]
+        ])
+    )
+def test_backward_sum():
+    x = Variable(
+        [1.0, 2.0, 3.0],
+        requires_grad=True
+    )
+
+    y = sum(x)
+
+    backward(y)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([1.0, 1.0, 1.0])
+    )
+
+
+def test_backward_sum_axis():
+    x = Variable(
+        [[1.0, 2.0],
+         [3.0, 4.0]],
+        requires_grad=True
+    )
+
+    y = sum(x, axis=0)
+
+    backward(y)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([
+            [1.0, 1.0],
+            [1.0, 1.0]
+        ])
+    )
+
+
+def test_backward_sum_keepdims():
+    x = Variable(
+        [[1.0, 2.0],
+         [3.0, 4.0]],
+        requires_grad=True
+    )
+
+    y = sum(x, axis=1, keepdims=True)
+
+    backward(y)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([
+            [1.0, 1.0],
+            [1.0, 1.0]
         ])
     )

@@ -94,3 +94,32 @@ def backward(variable):
                     right.value.grad = right_grad.copy()
                 else:
                     right.value.grad += right_grad
+
+        if node.operation == "sum":
+            output = node.value
+            output_grad = output.grad
+
+            parent = node.parents[0]
+            input_data = parent.value.data
+
+            axis = getattr(node, "axis", None)
+            keepdims = getattr(node, "keepdims", False)
+
+            if axis is None:
+                parent_grad = np.ones_like(input_data) * output_grad
+            else:
+                if not keepdims:
+                    expanded_grad = np.expand_dims(
+                        output_grad,
+                        axis=axis
+                    )
+                else:
+                    expanded_grad = output_grad
+
+                parent_grad = np.ones_like(input_data) * expanded_grad
+
+            if parent.value.requires_grad:
+                if parent.value.grad is None:
+                    parent.value.grad = parent_grad.copy()
+                else:
+                    parent.value.grad += parent_grad
