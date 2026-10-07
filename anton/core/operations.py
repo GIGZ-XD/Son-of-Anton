@@ -134,7 +134,36 @@ def reshape(a, shape):
 
 
 def sum(a, axis=None, keepdims=False):
-    return np.sum(a, axis=axis, keepdims=keepdims)
+    from anton.autograd.graph import Node
+    from anton.autograd.variable import Variable
+
+    if isinstance(a, Variable):
+        result_data = np.sum(
+            a.data,
+            axis=axis,
+            keepdims=keepdims
+        )
+
+        result = Variable(
+            result_data,
+            requires_grad=a.requires_grad
+        )
+
+        node = Node(
+            value=result,
+            parents=[a.node],
+            operation="sum"
+        )
+
+        result.node = node
+
+        return result
+
+    return np.sum(
+        a,
+        axis=axis,
+        keepdims=keepdims
+    )
 
 
 def mean(a, axis=None, keepdims=False):

@@ -1,7 +1,7 @@
 from anton.autograd.graph import Node
 from anton.autograd.backward import topological_sort
 from anton.core.operations import multiply
-
+from anton.core.operations import matmul
 import numpy as np
 
 from anton.autograd.variable import Variable
@@ -157,3 +157,36 @@ def test_backward_multiply_with_constant():
     )
 
     assert y.grad is None
+
+def test_backward_matmul():
+    x = Variable(
+        [[1.0, 2.0],
+         [3.0, 4.0]],
+        requires_grad=True
+    )
+
+    y = Variable(
+        [[5.0, 6.0],
+         [7.0, 8.0]],
+        requires_grad=True
+    )
+
+    z = matmul(x, y)
+
+    backward(z)
+
+    np.testing.assert_array_equal(
+        x.grad,
+        np.array([
+            [11.0, 15.0],
+            [11.0, 15.0]
+        ])
+    )
+
+    np.testing.assert_array_equal(
+        y.grad,
+        np.array([
+            [4.0, 4.0],
+            [6.0, 6.0]
+        ])
+    )
