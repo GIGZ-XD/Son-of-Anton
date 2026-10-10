@@ -1,6 +1,6 @@
 import numpy as np
 from anton.core.module import Module
-from anton.autograd.variable import Variable
+from anton.autograd.variable import Variable, _accum
 
 class ReLU(Module):
     """Rectified Linear Unit activation: y = max(0, x)"""
@@ -9,8 +9,8 @@ class ReLU(Module):
         out = Variable(out_data, requires_grad=x.requires_grad)
         if x.requires_grad:
             def _backward():
-                if x.grad is not None:
-                    x.grad += out.grad * (x.data > 0).astype(np.float32)
+                if out.grad is not None:
+                    _accum(x, out.grad * (x.data > 0).astype(np.float32))
             out._backward = _backward
             out._prev = {x}
         return out
@@ -29,15 +29,15 @@ class GELU(Module):
         cdf = 0.5 * (1.0 + np.tanh(np.sqrt(2.0 / np.pi) * (x_data + 0.044715 * (x_data ** 3))))
         out_data = x_data * cdf
         out = Variable(out_data, requires_grad=x.requires_grad)
-        
+
         if x.requires_grad:
             def _backward():
-                if x.grad is not None:
+                if out.grad is not None:
                     tanh_out = np.tanh(np.sqrt(2.0 / np.pi) * (x_data + 0.044715 * (x_data ** 3)))
                     sech2 = 1.0 - (tanh_out ** 2)
                     d_cdf = 0.5 * sech2 * np.sqrt(2.0 / np.pi) * (1.0 + 3.0 * 0.044715 * (x_data ** 2))
                     d_gelu = cdf + x_data * d_cdf
-                    x.grad += out.grad * d_gelu
+                    _accum(x, out.grad * d_gelu)
             out._backward = _backward
             out._prev = {x}
         return out
