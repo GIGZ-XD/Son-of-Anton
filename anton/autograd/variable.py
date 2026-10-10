@@ -1,5 +1,23 @@
 import numpy as np
+from anton.autograd.graph import Node
 
+class Variable:
+    def __init__(self, data, requires_grad: bool = False):
+        self.data = np.array(data, dtype=np.float32) if not isinstance(data, np.ndarray) else data
+        self.requires_grad = requires_grad
+        self.grad = None  # Must start as None before backward() is called
+        
+        # Every Variable holds a reference to its computation graph Node
+        self.node = Node(value=self, parents=[], operation=None)
+
+    def zero_grad(self) -> None:
+        """Reset the accumulated gradient."""
+        self.grad = None
+
+    def __repr__(self) -> str:
+        return f"Variable({self.data}, requires_grad={self.requires_grad})"
+
+    
 def _extract_array(obj) -> np.ndarray:
     while True:
         if isinstance(obj, Variable):
