@@ -1,0 +1,27 @@
+import unittest
+import numpy as np
+from anton.transformer.block import TransformerBlock
+from anton.autograd.variable import Variable
+
+class TestTransformerBlock(unittest.TestCase):
+
+    def test_transformer_block_forward_shape(self):
+        block = TransformerBlock(d_model=64, num_heads=4, d_ff=256)
+        x = Variable(np.random.randn(2, 8, 64))
+        out = block(x)
+        self.assertEqual(out.shape, (2, 8, 64))
+
+    def test_transformer_block_gradient_flow(self):
+        block = TransformerBlock(d_model=32, num_heads=2, d_ff=128)
+        x = Variable(np.random.randn(2, 4, 32), requires_grad=True)
+        out = block(x)
+        
+        # Trigger full graph backpropagation through both residual skip paths
+        out.backward(np.ones_like(out.data))
+        
+        self.assertIsNotNone(x.grad)
+        self.assertEqual(x.grad.shape, (2, 4, 32))
+        self.assertTrue(np.any(x.grad != 0.0))
+
+if __name__ == "__main__":
+    unittest.main()
