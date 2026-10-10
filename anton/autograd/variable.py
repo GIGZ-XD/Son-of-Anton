@@ -1,10 +1,6 @@
 import numpy as np
 
 def _extract_array(obj) -> np.ndarray:
-    """
-    Recursively unwraps Variable, Parameter, or Tensor objects to guarantee a pure np.ndarray.
-    Prevents accidental evaluation of np.ndarray.data (which returns a memoryview).
-    """
     while True:
         if isinstance(obj, Variable):
             obj = obj.data
@@ -62,6 +58,32 @@ class Variable:
     @property
     def ndim(self):
         return self.data.ndim
+
+    # --- Full Computational Graph Backpropagation ---
+
+    def backward(self, grad=None):
+        """
+        Executes reverse-mode automatic differentiation over the computational graph using topological ordering.
+        """
+        if grad is None:
+            self.grad = np.ones_like(self.data)
+        else:
+            self.grad = grad if isinstance(grad, np.ndarray) else np.array(grad, dtype=np.float32)
+
+        topo = []
+        visited = set()
+
+        def build_topo(v):
+            if v not in visited:
+                visited.add(v)
+                for child in v._prev:
+                    build_topo(child)
+                topo.append(v)
+
+        build_topo(self)
+
+        for node in reversed(topo):
+            node._backward()
 
     # --- Addition ---
 
@@ -203,7 +225,7 @@ class Variable:
         other = _to_variable(other)
         return other.__matmul__(self)
 
-    # --- Reductions & Shape Transformations ---
+    # --- Reductions & Transformations ---
 
     def mean(self, axis=None, keepdims=False):
         out_data = np.mean(self.data, axis=axis, keepdims=keepdims)
