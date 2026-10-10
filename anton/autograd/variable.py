@@ -59,12 +59,9 @@ class Variable:
     def ndim(self):
         return self.data.ndim
 
-    # --- Full Computational Graph Backpropagation ---
+    # --- Full Topological Backpropagation ---
 
     def backward(self, grad=None):
-        """
-        Executes reverse-mode automatic differentiation over the computational graph using topological ordering.
-        """
         if grad is None:
             self.grad = np.ones_like(self.data)
         else:
@@ -76,14 +73,15 @@ class Variable:
         def build_topo(v):
             if v not in visited:
                 visited.add(v)
-                for child in v._prev:
+                for child in getattr(v, '_prev', set()):
                     build_topo(child)
                 topo.append(v)
 
         build_topo(self)
 
         for node in reversed(topo):
-            node._backward()
+            if hasattr(node, '_backward'):
+                node._backward()
 
     # --- Addition ---
 
@@ -170,7 +168,7 @@ class Variable:
         other = _to_variable(other)
         return other.__truediv__(self)
 
-    # --- Exponentiation / Power ---
+    # --- Power ---
 
     def __pow__(self, power):
         if isinstance(power, Variable):
