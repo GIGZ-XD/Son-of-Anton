@@ -1,5 +1,33 @@
 import numpy as np
 
+def _extract_array(obj) -> np.ndarray:
+    """
+    Recursively unwraps Variable, Parameter, or Tensor objects to guarantee a pure np.ndarray.
+    Prevents accidental evaluation of np.ndarray.data (which returns a memoryview).
+    """
+    while True:
+        if isinstance(obj, Variable):
+            obj = obj.data
+        elif hasattr(obj, 'value'):
+            obj = obj.value
+        elif hasattr(obj, 'tensor'):
+            obj = obj.tensor
+        elif hasattr(obj, 'data') and not isinstance(obj, np.ndarray):
+            obj = obj.data
+        else:
+            break
+
+    if isinstance(obj, np.ndarray):
+        arr = np.asarray(obj)
+    else:
+        arr = np.array(obj)
+
+    if np.issubdtype(arr.dtype, np.floating):
+        return arr.astype(np.float32) if arr.dtype != np.float32 else arr
+    else:
+        return arr.astype(np.float32)
+
+
 def _to_variable(obj):
     if isinstance(obj, Variable):
         return obj
@@ -12,33 +40,17 @@ class Variable:
     Autograd Variable node wrapping a NumPy array data tensor and tracking computational graph history.
     """
     def __init__(self, data, requires_grad: bool = True):
+        self.data = _extract_array(data)
+        
         if isinstance(data, Variable):
-            self.data = data.data
             self.requires_grad = data.requires_grad or requires_grad
-            self.grad = data.grad
-        elif isinstance(data, np.ndarray):
-            self.data = data if np.issubdtype(data.dtype, np.floating) else data.astype(np.float32)
-            self.requires_grad = requires_grad
-            self.grad = np.zeros_like(self.data, dtype=np.float32) if requires_grad else None
-        elif hasattr(data, 'data') and not isinstance(data, np.ndarray):
-            # Unwraps Parameter or Tensor objects cleanly without calling np.array(Parameter)
-            d = data.data
-            self.data = d if np.issubdtype(d.dtype, np.floating) else d.astype(np.float32)
+            self.grad = data.grad if data.grad is not None else (np.zeros_like(self.data) if self.requires_grad else None)
+        else:
             self.requires_grad = getattr(data, 'requires_grad', requires_grad)
-            if hasattr(data, 'grad') and data.grad is not None:
+            if hasattr(data, 'grad') and getattr(data, 'grad', None) is not None:
                 self.grad = data.grad
             else:
-                self.grad = np.zeros_like(self.data, dtype=np.float32) if self.requires_grad else None
-        elif hasattr(data, 'value'):
-            v = np.array(data.value, dtype=np.float32)
-            self.data = v
-            self.requires_grad = requires_grad
-            self.grad = np.zeros_like(self.data, dtype=np.float32) if requires_grad else None
-        else:
-            v = np.array(data, dtype=np.float32)
-            self.data = v
-            self.requires_grad = requires_grad
-            self.grad = np.zeros_like(self.data, dtype=np.float32) if requires_grad else None
+                self.grad = np.zeros_like(self.data) if self.requires_grad else None
 
         self._backward = lambda: None
         self._prev = set()
@@ -136,7 +148,7 @@ class Variable:
         other = _to_variable(other)
         return other.__truediv__(self)
 
-    # --- Power ---
+    # --- Exponentiation / Power ---
 
     def __pow__(self, power):
         if isinstance(power, Variable):
@@ -191,7 +203,7 @@ class Variable:
         other = _to_variable(other)
         return other.__matmul__(self)
 
-    # --- Reductions ---
+    # --- Reductions & Shape Transformations ---
 
     def mean(self, axis=None, keepdims=False):
         out_data = np.mean(self.data, axis=axis, keepdims=keepdims)
@@ -216,6 +228,47 @@ class Variable:
                                 grad_output = np.expand_dims(grad_output, axis=a)
                                 
                     self.grad += (grad_output / N) * np.ones_like(self.data)
+            out._backward = _backward
+            out._prev = {self}
+        return out
+
+    def reshape(self, *shape):
+        if len(shape) == 1 and isinstance(shape[0], (tuple, list)):
+            shape = tuple(shape[0])
+        out = Variable(self.data.reshape(shape), requires_grad=self.requires_grad)
+        if self.requires_grad:
+            def _backward():
+                if self.grad is not None:
+                    self.grad += out.grad.reshape(self.data.shape)
+            out._backward = _backward
+            out._prev = {self}
+        return out
+
+    def transpose(self, *axes):
+        if len(axes) == 1 and isinstance(axes[0], (tuple, list)):
+            axes = tuple(axes[0])
+        out = Variable(self.data.transpose(axes), requires_grad=self.requires_grad)
+        if self.requires_grad:
+            def _backward():
+                if self.grad is not None:
+                    inv_axes = np.argsort(axes)
+                    self.grad += out.grad.transpose(inv_axes)
+            out._backward = _backward
+            out._prev = {self}
+        return out
+
+    def softmax(self, axis=-1):
+        max_val = np.max(self.data, axis=axis, keepdims=True)
+        exp_data = np.exp(self.data - max_val)
+        sum_exp = np.sum(exp_data, axis=axis, keepdims=True)
+        out_data = exp_data / sum_exp
+        out = Variable(out_data, requires_grad=self.requires_grad)
+        
+        if self.requires_grad:
+            def _backward():
+                if self.grad is not None:
+                    sum_dp_p = np.sum(out.grad * out_data, axis=axis, keepdims=True)
+                    self.grad += out_data * (out.grad - sum_dp_p)
             out._backward = _backward
             out._prev = {self}
         return out
