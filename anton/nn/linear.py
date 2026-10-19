@@ -1,8 +1,7 @@
 import numpy as np
 from anton.core.module import Module
 from anton.core.parameter import Parameter
-from anton.autograd.variable import Variable
-
+from anton.autograd.variable import Variable, _to_variable
 class Linear(Module):
     """
     Applies an affine transformation Y = XW + b.
@@ -25,9 +24,14 @@ class Linear(Module):
             self.bias = None
 
     def forward(self, x: Variable) -> Variable:
-        out = x @ self.weight
+        w_var = _to_variable(self.weight)
+        w_var._source = self.weight
+        
+        out = x @ w_var
         if self.bias is not None:
-            out = out + self.bias
+            b_var = _to_variable(self.bias)
+            b_var._source = self.bias
+            out = out + b_var
         return out
 
     def __call__(self, x: Variable) -> Variable:
