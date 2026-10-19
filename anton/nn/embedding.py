@@ -4,15 +4,13 @@ from anton.core.parameter import Parameter
 from anton.autograd.variable import Variable
 
 class Embedding(Module):
-    """
-    Lookup table mapping integer token or position indices [B, T] to continuous feature representations [B, T, D].
-    """
+    """Lookup table mapping integer token or position indices [B, T] to feature vectors [B, T, D]."""
     def __init__(self, num_embeddings: int, embedding_dim: int):
         super().__init__()
         self.num_embeddings = num_embeddings
         self.embedding_dim = embedding_dim
         
-        weight_data = np.random.normal(0.0, 0.02, size=(num_embeddings, embedding_dim))
+        weight_data = np.random.normal(0.0, 0.02, size=(num_embeddings, embedding_dim)).astype(np.float32)
         self.weight = Parameter(weight_data)
 
     def forward(self, idx: np.ndarray) -> Variable:
@@ -22,8 +20,11 @@ class Embedding(Module):
         
         if self.weight.requires_grad:
             def _backward():
-                if self.weight.grad is not None:
-                    np.add.at(self.weight.grad, idx_arr, out.grad)
+                if out.grad is None:
+                    return
+                if self.weight.grad is None:
+                    self.weight.grad = np.zeros_like(self.weight.data, dtype=np.float32)
+                np.add.at(self.weight.grad, idx_arr, out.grad)
             out._backward = _backward
             out._prev = {self.weight}
             

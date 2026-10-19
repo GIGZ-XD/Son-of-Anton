@@ -50,6 +50,29 @@ def _accum(v, g):
 
 
 class Variable:
+
+    # Add inside class Variable in anton/autograd/variable.py
+
+    def sum(self, axis=None, keepdims=False):
+        """Sum reduction along specified axis."""
+        out_data = np.sum(self.data, axis=axis, keepdims=keepdims)
+        out = Variable(out_data, requires_grad=self.requires_grad)
+        
+        if self.requires_grad:
+            def _backward():
+                if out.grad is None:
+                    return
+                g = out.grad
+                if not keepdims and axis is not None:
+                    if isinstance(axis, int):
+                        g = np.expand_dims(g, axis=axis)
+                    else:
+                        for a in sorted(axis):
+                            g = np.expand_dims(g, axis=a)
+                _accum(self, np.broadcast_to(g, self.data.shape))
+            out._backward = _backward
+            out._prev = {self}
+        return out
     """
     Autograd Variable node wrapping a NumPy array and tracking computational graph history.
     """

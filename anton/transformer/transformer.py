@@ -1,6 +1,7 @@
 import numpy as np
 from anton.core.module import Module
 from anton.autograd.variable import Variable
+from anton.nn.linear import Linear
 from anton.nn.embedding import Embedding
 from anton.nn.normalization import LayerNorm
 from anton.transformer.block import TransformerBlock
@@ -50,5 +51,26 @@ class Transformer(Module):
         # Final norm before logits projection
         return self.final_norm(x)
         
+    def __call__(self, input_ids: np.ndarray) -> Variable:
+        return self.forward(input_ids)
+
+class SonOfAntonLM(Module):
+    """
+    Complete Causal Language Model: Transformer Core + Vocabulary Output Projection.
+    Output Shape: [B, T, vocab_size]
+    """
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        self.config = config
+        self.transformer = Transformer(config)
+        self.lm_head = Linear(config.d_model, config.vocab_size, bias=False)
+
+    def forward(self, input_ids: np.ndarray) -> Variable:
+        # hidden shape: [B, T, d_model]
+        hidden = self.transformer(input_ids)
+        # logits shape: [B, T, vocab_size]
+        logits = self.lm_head(hidden)
+        return logits
+
     def __call__(self, input_ids: np.ndarray) -> Variable:
         return self.forward(input_ids)
