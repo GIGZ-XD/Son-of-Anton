@@ -1,58 +1,58 @@
 import numpy as np
+from typing import List
+from configs.model import ModelConfig
 from anton.core.module import Module
+from anton.core.parameter import Parameter
 from anton.autograd.variable import Variable
-from anton.nn.linear import Linear
 from anton.nn.embedding import Embedding
+from anton.nn.linear import Linear
 from anton.nn.normalization import LayerNorm
 from anton.transformer.block import TransformerBlock
-from configs.model import ModelConfig
 
 class Transformer(Module):
-    """
-    Phase 11: Full Transformer Stack.
-    Combines Embeddings, N Custom Transformer Blocks, and Final LayerNorm.
-    """
+    """Core Transformer Stack producing hidden representations [B, T, d_model]."""
     def __init__(self, config: ModelConfig):
         super().__init__()
         self.config = config
-        
-        # 1. Embeddings
         self.token_embedding = Embedding(config.vocab_size, config.d_model)
         self.position_embedding = Embedding(config.max_seq_len, config.d_model)
         
-        # 2. N Custom Transformer Blocks
         self.blocks = [
             TransformerBlock(
-                d_model=config.d_model, 
-                num_heads=config.num_heads, 
-                d_ff=config.d_ff, 
+                d_model=config.d_model,
+                num_heads=config.num_heads,
+                d_ff=config.d_ff,
                 eps=config.layer_norm_eps
-            ) for _ in range(config.num_layers)
+            )
+            for _ in range(config.num_layers)
         ]
-        
-        # 3. Final Normalization
         self.final_norm = LayerNorm(config.d_model, eps=config.layer_norm_eps)
-        
+
     def forward(self, input_ids: np.ndarray) -> Variable:
         B, T = input_ids.shape
+        pos_ids = np.arange(T)[None, :]
         
-        # Generate position indices [0, 1, ..., T-1]
-        pos_indices = np.arange(T)[None, :]
-        
-        # Combine Embeddings
         tok_emb = self.token_embedding(input_ids)
-        pos_emb = self.position_embedding(pos_indices)
+        pos_emb = self.position_embedding(pos_ids)
         x = tok_emb + pos_emb
         
-        # Pass sequentially through N transformer blocks
         for block in self.blocks:
             x = block(x)
             
-        # Final norm before logits projection
         return self.final_norm(x)
-        
+
     def __call__(self, input_ids: np.ndarray) -> Variable:
         return self.forward(input_ids)
+
+    def parameters(self) -> List[Parameter]:
+        params = []
+        params.extend(self.token_embedding.parameters())
+        params.extend(self.position_embedding.parameters())
+        for block in self.blocks:
+            params.extend(block.parameters())
+        params.extend(self.final_norm.parameters())
+        return params
+
 
 class SonOfAntonLM(Module):
     """
@@ -66,11 +66,15 @@ class SonOfAntonLM(Module):
         self.lm_head = Linear(config.d_model, config.vocab_size, bias=False)
 
     def forward(self, input_ids: np.ndarray) -> Variable:
-        # hidden shape: [B, T, d_model]
         hidden = self.transformer(input_ids)
-        # logits shape: [B, T, vocab_size]
         logits = self.lm_head(hidden)
         return logits
 
     def __call__(self, input_ids: np.ndarray) -> Variable:
         return self.forward(input_ids)
+
+    def parameters(self) -> List[Parameter]:
+        params = []
+        params.extend(self.transformer.parameters())
+        params.extend(self.lm_head.parameters())
+        return params

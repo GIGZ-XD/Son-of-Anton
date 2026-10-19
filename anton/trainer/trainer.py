@@ -36,7 +36,7 @@ class Trainer:
         loss_var = self.loss_fn(logits, y)
         loss_val = float(loss_var.data)
         
-        # Seed root scalar gradient for topological backpropagation
+        # Seed scalar gradient and initiate topological backpropagation
         loss_var.grad = np.array(1.0, dtype=np.float32)
         loss_var.backward()
         
